@@ -1,11 +1,11 @@
 # psycho
 
-thermal recovery utility for the samsung galaxy s24 ultra (`sm-s928u1` / `e3q`) ultrasonic fingerprint livelock.
+thermal recovery utility for the samsung galaxy s24 ultra ultrasonic fingerprint livelock.
 
 ## contents
 
 1. [the bug](#the-bug)
-2. [standard remedies](#standard-remedies)
+2. [published remedies](#published-remedies)
 3. [root cause](#root-cause)
 4. [secondary kernel traps](#secondary-kernel-traps)
 5. [the fix](#the-fix)
@@ -42,45 +42,53 @@ most owners assume it is a minor glitch, peel off an old screen protector, or de
 
    then the activity crashes back to the biometrics menu in **36 to 86 ms**. it exits fast enough that you have to record the screen and scrub frame by frame just to read the dialog.
 
-rebooting, wiping the cache partition, scrubbing the glass with a microfiber cloth, factory resetting, and flashing `xaa` firmware in odin all leave the error untouched. the surface is dry and clean. `dumpsys fingerprint` reports `latest sensor status : 100041` and `m_enroll_template_count == 0`. the firmware is stuck in a loop.
+rebooting, wiping the cache partition, scrubbing the glass with a microfiber cloth, factory resetting, and flashing unbranded `xaa` firmware in odin all leave the error untouched. the surface is dry and clean. `dumpsys fingerprint` reports `latest sensor status : 100041` and `m_enroll_template_count == 0`. the firmware is stuck in a loop.
 
 ---
 
-## standard remedies
+## published remedies
 
-every group involved in this failure has a preferred ritual that does not work.
+searching the web for this error returns five categories of advice. none of them address the livelock, and two of them cause it.
 
-### 1. samsung support and authorized repair
+### 1. samsung support, youtube tutorials, and repair shops
 
-samsung support responds to this failure with four standard steps:
+official samsung support and the top youtube tutorials prescribe the same four steps:
 
-1. open `settings > biometrics and security > fingerprints`.
-2. delete all registered fingerprints.
+1. open `settings > security and privacy > biometrics > fingerprints`.
+2. delete all registered fingerprints to "clear corrupted biometric data."
 3. restart the handset.
-4. visit an authorized service center for an amoled panel and motherboard replacement.
+4. visit an authorized service center (`ubreakifix`) for an amoled display and motherboard replacement.
 
 step 2 is the exact precondition that latches the livelock.
 
-authorized repair centers (`ubreakifix`) run a diagnostic that reads `100041`, conclude the ultrasonic transducer is dead, and quote $250 to $400 to tear off a working 120hz amoled panel because a boolean in `/vendor/lib64/libsfp_sensor.so` is waiting for the template count to reach `1`.
+when an owner calls samsung support after step 2 bricks enrollment, phone reps have instructed users to "tap the screen before pressing register." authorized repair shops run a diagnostic that reads `100041`, conclude the ultrasonic transducer has failed, and quote $250 to $400 to tear off a working 120hz amoled panel because a boolean in `/vendor/lib64/libsfp_sensor.so` is waiting for the template count to reach `1`.
 
-### 2. reddit and forum folk medicine
+### 2. reddit dermatology and ritual choreography
 
-threads on reddit, xda, and samsung community recommend:
+threads across `r/s24ultra`, `r/galaxys24`, and `r/samsung` recommend:
 
-- licking your thumb before touching the glass to "increase capacitive conductivity" on an acoustic piezoelectric ultrasound scanner
-- rubbing cetaphil moisturizing lotion into gorilla glass armor
-- tapping the top-left corner of the display three times before pressing register because a chat rep suggested it
-- pressing down with 10 kg of force to "seat the internal ribbon cable"
-- clearing the google play services cache
+- licking your thumb, wiping the excess saliva on your shirt, and touching the panel while praying you do not contract an infection
+- applying cetaphil moisturizing lotion to your hands before opening settings (until another user reports that "no amount of lotion spit works")
+- breathing warm air onto the display glass like a pair of eyeglasses
+- rotating the phone through a full 360-degree circle while holding it flat so the sensor "learns to unlock upside down," which is difficult to execute when the activity aborts in 36 ms at 0%
+- enabling `display > touch sensitivity`, disabling `display > touch sensitivity`, or toggling `display > touch sensitivity` off and back on (a setting that adjusts capacitive touch gain on the synaptics digitizer and has zero effect on the 35 mhz spi piezoelectric ultrasound transducer)
+- waiting 24 hours for the screen protector adhesive to "cure," which occasionally works by accident when the phone cools down to 24°c on a nightstand
 
-### 3. forum fatalists and tool purists
+### 3. seo troubleshooting blogs
+
+search-optimized repair articles (`asurion`, `dr.fone`, `tenorshare`) offer conflicting physics:
+
+- `asurion` warns that moisture and lotion block the ultrasonic sensor and instructs you to wipe your thumb dry, directly contradicting reddit's saliva-and-lotion protocol, before claiming that enabling face recognition "causes conflicts" with the fingerprint scanner
+- `dr.fone` attributes the failure to "electric waves" from wireless chargers disrupting the ultrasonic pulse, missing the fact that wireless charging heats the back coil to 40°c
+
+### 4. forum fatalists and tool purists
 
 the remaining commentary splits into two camps:
 
 - hardware fatalists who insist that any sensor throwing `1001` requires throwing away a $1,300 telephone or buying a new display assembly
 - purists who object to using an llm and a python interpreter to decode big-endian kernel device-tree tables over wireless adb, preferring that you either pay $300 for a screen swap or spend four days reading `sec_battery.c` by hand before arriving at the same `struct.unpack(">23i", ...)` call
 
-### 4. the refrigerator method (author's first attempt)
+### 5. the refrigerator method (author's first attempt)
 
 putting the handset inside a household refrigerator also fails, for four separate reasons:
 
@@ -93,7 +101,7 @@ putting the handset inside a household refrigerator also fails, for four separat
 
 ## root cause
 
-this livelock comes from samsung's hal conflicting with qualcomm's trustzone calibration check (`qbt4000` / `qfs4008`, daemon `TZ V SEC.250.518.203.180.4524-QFS4008.09845441`).
+this livelock comes from samsung's hal conflicting with qualcomm's trustzone calibration check (`qbt4000` / `qfs4008`).
 
 ```text
 +---------------------------------------------------------------------+
@@ -170,7 +178,7 @@ cooling a phone in front of an air conditioner down to 15°c triggers a second f
 
 ## secondary kernel traps
 
-even after you know the `23.40°c to 24.30°c` target window, monitoring the phone over standard android interfaces fails due to four hardware and driver quirks on `sm-s928u1`:
+even after you know the `23.40°c to 24.30°c` target window, monitoring the phone over standard android interfaces fails due to four hardware and driver quirks:
 
 ### 1. `thermal_zone56` is cached for 30 to 3,600 seconds
 
@@ -186,13 +194,13 @@ in samsung's `sec_battery` driver, reading `/sys/class/power_supply/battery/batt
 
 when the oled panel lights up at normal brightness during enrollment, local heat from the display pushes the bottom pcb past `~25.1°c` after ~50 seconds (around touch 14 to 19), causing the sensor to stop registering touches (`code 1007` or `code 5`) even while the back glass still reads `23.3°c`.
 
-| timestamp | `batt_temp_adc` | `usb_thm_iio` | duration | code | touches | outcome |
+| run | `batt_temp_adc` | `usb_thm_iio` | duration | code | touches | outcome |
 | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `18:05:43` | `23.58°c` | `26.20°c` | `0.089s` | `1001` | `0` | instant `cbge` calibration abort (bottom pcb too warm) |
-| `18:06:33` | `23.49°c` | `24.90°c` | `83.32s` | `1007` | `13` | passed stage 1; aborted when bottom pcb drifted > `25.1°c` |
-| `18:10:33` | `23.41°c` | `24.50°c` | `68.67s` | `5` | `15` | passed stage 1; stalled at 80% as oled warmed bottom glass |
-| `18:27:40` | `23.46°c` | `23.71°c` | `48.10s` | `0` | `20` | `--dim` active; `100041 -> 100040`; template `0 -> 1` saved |
-| `18:34:12` | `23.82°c` | `25.31°c` | `51.40s` | `0` | `20` | `status=100040` already unlocked; template `1 -> 2` saved |
+| `#1` | `23.58°c` | `26.20°c` | `0.089s` | `1001` | `0` | instant `cbge` calibration abort (bottom pcb too warm) |
+| `#2` | `23.49°c` | `24.90°c` | `83.32s` | `1007` | `13` | passed stage 1; aborted when bottom pcb drifted > `25.1°c` |
+| `#3` | `23.41°c` | `24.50°c` | `68.67s` | `5` | `15` | passed stage 1; stalled at 80% as oled warmed bottom glass |
+| `#4` | `23.46°c` | `23.71°c` | `48.10s` | `0` | `20` | `--dim` active; `100041 -> 100040`; template `0 -> 1` saved |
+| `#5` | `23.82°c` | `25.31°c` | `51.40s` | `0` | `20` | `status=100040` already unlocked; template `1 -> 2` saved |
 
 *(note: while inspecting `/sys/class/mdnie/mdnie/extra_dim` for hardware oled dimming, we also found that samsung's kernel driver prints `Current dxtra_dim : 0`, alongside nine `/sys/class/` directories for 2011 roccat pc gaming mice.)*
 
@@ -202,7 +210,7 @@ when the oled panel lights up at normal brightness during enrollment, local heat
 
 `recover.py` breaks the livelock by combining four mechanisms:
 
-1. **live `0.001°c` device-tree lut interpolation:** when root (`kernelsu`, `apatch`, `magisk`, or temporary root via `rootmys24`) is available, `recover.py` reads the 23-point big-endian 32-bit factory ntc tables directly from `/sys/firmware/devicetree/base/samsung_mobile_device/battery/battery,temp_table_{adc,data}` and `battery,usb_temp_table_{adc,data}`. on every tick, it triggers `batt_temp_raw`, reads `batt_temp_adc` and `in_temp_usb_thm_input`, and performs floating-point piecewise linear interpolation (`±0.0026°c` noise std at 5hz, ~121 adc counts per `0.01°c`, zero 30s caching lag).
+1. **live `0.001°c` device-tree lut interpolation:** when root (`kernelsu`, `apatch`, `magisk`, or temporary root) is available, `recover.py` reads the 23-point big-endian 32-bit factory ntc tables directly from `/sys/firmware/devicetree/base/samsung_mobile_device/battery/battery,temp_table_{adc,data}` and `battery,usb_temp_table_{adc,data}`. on every tick, it triggers `batt_temp_raw`, reads `batt_temp_adc` and `in_temp_usb_thm_input`, and performs floating-point piecewise linear interpolation (`±0.0026°c` noise std at 5hz, ~121 adc counts per `0.01°c`, zero 30s caching lag).
 2. **exponentially weighted least-squares (wls) trajectory:** computes live warming slope (`°c/min`, 6s half-life) to predict both time-to-window (`eta ~Xs`) and residence time inside the `0.90°c` band (`Ys win`), warning ahead of time if a steep thermal rebound will leave less than 8 seconds to enroll.
 3. **oled heat suppression (`--dim`):** drops `screen_brightness` to `12` (`screen_brightness_mode 0`) right before launching `android.settings.FINGERPRINT_ENROLL` so the oled panel does not cook the ultrasonic sensor during the 50-second registration sequence, then restores your original brightness and auto-brightness mode on exit.
 4. **active-enrollment guard (`EnrollWatcher`):** polls `dumpsys fingerprint` (`Current operation` and `latest sensor status`) plus `/sys/class/fingerprint/fingerprint/cbgecnt` on a background thread. while an enrollment session is actively open on screen, `recover.py` refuses to re-arm or re-fire `am start` if you rest the lower back of the phone on a cool surface to hold the temperature steady.
@@ -216,14 +224,10 @@ once a single fingerprint saves (`0 -> 1`), `latest sensor status` flips from `1
 works without root (falling back to `thermal_zone*` / `dumpsys thermalservice`), or with temporary/permanent root (`su`) for uncached `0.001°c` dual-sensor adc readings.
 
 ```bash
-# 1. clone the repo
-git clone https://github.com/theyh4t3-ashlxy/psycho.git
-cd psycho
-
-# 2. connect the phone over usb or wireless adb
+# 1. connect the phone over usb or wireless adb
 adb devices
 
-# 3. run with plain-english hud and automatic oled dimming
+# 2. run with plain-english hud and automatic oled dimming
 python3 recover.py --easy --dim
 ```
 
@@ -260,10 +264,10 @@ recommended procedure:
 
 ## telemetry
 
-live session capture on `sm-s928u1` (`android 17`, `kernelsu` via `rootmys24`) showing `cbgecnt` fault tracking and the `100041 -> 100040` transition:
+live session capture showing `cbgecnt` fault tracking and the `100041 -> 100040` transition:
 
 ```text
-[*] monitoring: change. (samsung sm-s928u1) — android 17, 40% via 192.168.12.212:5555
+[*] monitoring: samsung sm-s928u1 — android 17, 40% via 192.0.2.10:5555
 [*] access: kernelsu root (via su)
 [*] sensor: batt_temp_adc (live 0.001°c dt-lut, kernelsu) + usb (live 0.001°c) @ every 0.40s
 [*] registered fingerprints: 0/4 (status=100041, cbgecnt=43)
@@ -290,5 +294,5 @@ live session capture on `sm-s928u1` (`android 17`, `kernelsu` via `rootmys24`) s
 ## credits
 
 - samsung firmware engineering for calling `cbgePreForceStop()` when `count == 0`, caching `thermal_zone56` for 3,600 seconds in sleep, logging refrigerator temperatures to `cisd_data`, and spelling `extra_dim` as `dxtra_dim` in the display driver.
-- authorized repair centers and reddit threads for recommending $300 screen replacements and cetaphil lotion.
-- `theyh4t3-ashlxy` + ai pair-debugging for probing the live vadc device-tree tables, surviving the refrigerator faraday cage, and watching `100041 -> 100040` flip live.
+- authorized repair centers, seo blogs, and reddit threads for recommending $300 screen replacements, wireless charger electric-wave avoidance, and lotion spit.
+- google antigravity & ai studio for reverse engineering the trustlet livelock and decoding the vadc device-tree tables.
