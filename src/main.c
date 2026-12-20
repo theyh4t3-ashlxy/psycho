@@ -17,12 +17,14 @@ static void on_signal(int sig)
 int main(int argc, char **argv)
 {
     // no restart flag on purpose, blocking reads should wake up when ctrl+c lands
+    // sighup too, closing the terminal should still undo --dim
     struct sigaction sa;
     memset(&sa, 0, sizeof sa);
     sa.sa_handler = on_signal;
     sigemptyset(&sa.sa_mask);
     sigaction(SIGINT, &sa, NULL);
     sigaction(SIGTERM, &sa, NULL);
+    sigaction(SIGHUP, &sa, NULL);
     signal(SIGPIPE, SIG_IGN);
 
     // colors are decided before parsing so validation errors are painted too

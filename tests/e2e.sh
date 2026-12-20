@@ -3,7 +3,12 @@
 here=$(cd "$(dirname "$0")" && pwd)
 export FAKE=${FAKE:-/tmp/fakephone}
 exec 3<&0
-rm -rf "$FAKE" && mkdir -p "$FAKE/bin" && { [ -z "$NOROOT" ] || touch "$FAKE/noroot"; }
+# only wipe a dir we made, FAKE=$HOME would be a very bad afternoon
+case "$FAKE" in
+    *fakephone) ;;
+    *) [ ! -e "$FAKE" ] || [ -f "$FAKE/.fakephone" ] || { echo "refusing to wipe $FAKE, no .fakephone marker in it" >&2; exit 1; } ;;
+esac
+rm -rf "$FAKE" && mkdir -p "$FAKE/bin" && touch "$FAKE/.fakephone" && { [ -z "$NOROOT" ] || touch "$FAKE/noroot"; }
 python3 "$here/fakephone.py" setup "$FAKE"
 
 cat > "$FAKE/bin/adb" <<'SH'
@@ -11,7 +16,7 @@ cat > "$FAKE/bin/adb" <<'SH'
 [ "$1" = "-s" ] && shift 2
 cmd=$1; shift
 case "$cmd" in
-  devices) printf 'List of devices attached\nFAKE123\tdevice usb:1-1 product:dm3q model:SM_S918U device:dm3q transport_id:1\n'; [ -z "$FAKE_TWO" ] || printf 'OTHER99\tunauthorized usb:1-2\n'; echo ;;
+  devices) printf 'List of devices attached\nFAKE123\tdevice usb:1-1 product:e3q model:SM_S928U1 device:e3q transport_id:1\n'; [ -z "$FAKE_TWO" ] || printf 'OTHER99\tunauthorized usb:1-2\n'; echo ;;
   get-state) echo device ;;
   tcpip) echo "restarting in TCP mode port: $1" ;;
   connect) echo "connected to $1" ;;
@@ -33,8 +38,8 @@ SH
 cat > "$FAKE/bin/getprop" <<'SH'
 #!/bin/sh
 case "$1" in
-  ro.serialno) echo FAKE123 ;; ro.product.marketname) echo "Galaxy S23 Ultra" ;;
-  ro.product.manufacturer) echo samsung ;; ro.product.model) echo SM-S918U ;;
+  ro.serialno) echo FAKE123 ;; ro.product.marketname) echo "Galaxy S24 Ultra" ;;
+  ro.product.manufacturer) echo samsung ;; ro.product.model) echo SM-S928U1 ;;
   ro.build.version.release) echo 14 ;;
 esac
 SH
@@ -81,6 +86,8 @@ chmod +x "$FAKE"/bin/*
 
 python3 "$here/fakephone.py" run "$FAKE" &
 driver=$!
+# if this script dies early the driver must not keep rewriting files forever
+trap 'touch "$FAKE/stop"' EXIT INT TERM
 PATH=$FAKE/bin:$PATH ${RECOVER:-$here/../recover} "$@" <&3 &
 pid=$!
 # e2e_int sends ctrl+c after n seconds, e2e_kill murders the adb stream after n seconds

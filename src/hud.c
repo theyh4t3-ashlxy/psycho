@@ -218,7 +218,7 @@ static void format_easy(sbuf *out, const hud_view *v)
             left[0] = 0;
             if (v->has_win && v->win_sec < 120)
                 snprintf(left, sizeof left, " (~%ds left)", (int)v->win_sec);
-            snprintf(cue, sizeof cue, "%s: %.2f° headroom%s", v->is_enrolling ? "ENROLLING" : "ENROLL NOW!", v->t_max - v->temp, left);
+            snprintf(cue, sizeof cue, "%s %.2f° headroom%s", v->is_enrolling ? "ENROLLING:" : "ENROLL NOW!", v->t_max - v->temp, left);
             col = ansi_green;
         } else if (v->temp > v->t_max) {
             snprintf(cue, sizeof cue, "%s (+%.2f° over), cool bottom back", v->is_enrolling ? "ENROLLING / TOO WARM" : "TOO WARM", v->temp - v->t_max);

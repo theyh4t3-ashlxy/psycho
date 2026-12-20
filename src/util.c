@@ -60,14 +60,14 @@ char *xstrdup(const char *s)
 
 char *xfmt(const char *fmt, ...)
 {
-    va_list ap, ap2;
+    va_list ap;
     va_start(ap, fmt);
-    va_copy(ap2, ap);
-    int n = vsnprintf(NULL, 0, fmt, ap);
+    char *s = NULL;
+    if (vasprintf(&s, fmt, ap) < 0) {
+        fputs("out of memory\n", stderr);
+        abort();
+    }
     va_end(ap);
-    char *s = xmalloc((size_t)n + 1);
-    vsnprintf(s, (size_t)n + 1, fmt, ap2);
-    va_end(ap2);
     return s;
 }
 
@@ -128,17 +128,16 @@ void sb_putc(sbuf *b, char c)
 
 void sb_printf(sbuf *b, const char *fmt, ...)
 {
-    va_list ap, ap2;
+    va_list ap;
     va_start(ap, fmt);
-    va_copy(ap2, ap);
-    int n = vsnprintf(NULL, 0, fmt, ap);
-    va_end(ap);
-    if (n > 0) {
-        sb_grow(b, (size_t)n);
-        vsnprintf(b->p + b->len, (size_t)n + 1, fmt, ap2);
-        b->len += (size_t)n;
+    char *tmp = NULL;
+    if (vasprintf(&tmp, fmt, ap) < 0) {
+        fputs("out of memory\n", stderr);
+        abort();
     }
-    va_end(ap2);
+    va_end(ap);
+    sb_put(b, tmp);
+    free(tmp);
 }
 
 lines split_lines(const char *s)
